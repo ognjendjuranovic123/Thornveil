@@ -2,7 +2,7 @@
 <style>body{margin:0;background:#030e17;display:grid;place-items:center;height:100dvh}canvas{width:min(100vw,176.47dvh);touch-action:none;cursor:pointer}</style>
 <canvas width=1920 height=1088 tabindex=0 aria-label="Thornveil card game"></canvas>
 <script src=game.js></script><script>
-const v=document.querySelector('canvas'),p=v.getContext('2d'),art=new Image,forest=new Image, lake=new Image
+const v=document.querySelector('canvas'),p=v.getContext('2d'),sheets=Array.from({length:4},()=>new Image),forest=new Image, lake=new Image,realms=new Image
 p.scale(2,2)
 let g=start(),i=0,msg='',help=false,small=false,buttons=[]
 function box(x,y,w,h,color='#061720ee',stroke='#c7a466',r=10){
@@ -16,26 +16,180 @@ function card(c,x,y,w,h,sel=false){
  p.save()
  if(sel){p.shadowColor='#ffbb22';p.shadowBlur=28;p.lineWidth=4;box(x-2,y-2,w+4,h+4,'#ffc441','#ffdf70',17)}
  p.restore()
- p.save();p.beginPath();p.roundRect(x,y,w,h,w*.08);p.clip();p.drawImage(art,c.s*384,134,384,758,x,y,w,h)
- p.restore();let m=w<100,b=m?31:66
- box(x+3,y+3,b,m?49:102,'#faebcd','#faebcd',8)
+ p.save();p.beginPath();p.roundRect(x,y,w,h,w*.08);p.clip();
+ const sheet=sheets[c.s],cols=c.s<2?3:4,k=c.n-2,row=Math.floor(k/cols)
+ const edges=[[0,489,990,1536],[0,483,960,1536],[0,386,765,1152,1536],[0,384,768,1152,1536]][c.s]
+ const width=1024/cols
+ p.drawImage(sheet,width*(k%cols)+4,edges[row]+5,width-8,edges[row+1]-edges[row]-10,x,y,w,h)
+ p.strokeStyle='#ffe2a2';p.lineWidth=6;p.stroke()
+ p.strokeStyle='#33281b';p.lineWidth=1;p.beginPath();p.roundRect(x+4,y+4,w-8,h-8,w*.06);p.stroke()
+
+ p.restore();const m=w<100,b=m?35:52,bh=m?33:48
+ box(x+3,y+3,b,bh,'#faebcd','#b99550',8)
  let ink=c.s<2?'#961a19':'#101521'
- label(c.n,x+b/2+3,y+(m?25:57),m?22:48,ink)
- label('♦♥♣♠'[c.s],x+b/2+3,y+(m?46:95),m?23:41,ink)
+ p.save()
+ const size=m?22:32
+ p.font='bold '+size+'px Georgia'
+ p.textAlign='center'
+ p.textBaseline='alphabetic'
+ const bounds=p.measureText(String(c.n))
+ const dx=bounds?(bounds.actualBoundingBoxLeft-bounds.actualBoundingBoxRight)/2:0
+ const dy=bounds?(bounds.actualBoundingBoxAscent-bounds.actualBoundingBoxDescent)/2:size*.35
+ p.fillStyle=ink
+ p.fillText(String(c.n),x+3+b/2+dx,y+3+bh/2+dy)
+ p.restore()
+
+}
+let hot=-1
+function gold(x,y,w,h){
+ p.save()
+ p.shadowColor='#ffb521';p.shadowBlur=16;p.lineWidth=2
+ box(x-3,y-3,w+6,h+6,'#96621f','#ffe397',12)
+ p.restore()
 }
 function btn(t,x,y,w,a,on=true){
+ if(on&&!choice&&buttons.length===hot)gold(x,y,w,35)
  box(x,y,w,35,'#041720ed',on?'#ddb875':'#465357')
  label(t,x+w/2,y+23,17,on?'#ffe6ab':'#879394')
  if(on)buttons.push([x,y,w,a])
 }
+
+let page='home',started=false,focus=0,album=0,motion=true
+const collection=Array.from({length:44},(_,k)=>({s:k<9?0:k<18?1:k<31?2:3,n:k-(k<9?0:k<18?9:k<31?18:31)+2}))
+
+const groups=['Swords','Potions','Forest creatures','Night creatures']
+let group=0
+function galleryCards(){return collection.filter(c=>c.s===group)}
+function pages(){return Math.ceil(galleryCards().length/4)}
+function menu(){
+ p.save();p.fillStyle='#00112077';p.fillRect(0,0,960,544)
+ p.shadowColor='#02111d';p.shadowBlur=12
+ if(page==='confirm'){
+  box(212,160,536,224,'#031720f5','#dcb56f',18)
+  label('Start a new game?',480,219,31)
+  label('Your current run will be lost.',480,263,20)
+  if(hot<0)box(298+focus*196,305,168,41,'#906929','#ffdd86')
+  btn('Cancel',301,308,162,'home')
+  btn('Start new game',497,308,162,'reset')
+ }else if(page==='gallery'){
+  label('CARD GALLERY',480,75,35)
+  groups.forEach((name,j)=>{
+   const x=92+j*201
+   if(j===(hot<0?focus:hot))box(x-4,103,181,300,'#b47c2c','#ffda72',15)
+   card(collection.find(c=>c.s===j&&c.n===[7,5,2,12][j]),x,107,173,292)
+   box(x,347,173,52,'#061521f5','#e1c084')
+   label(name,x+86,369,18)
+   label((j<2?9:13)+' cards',x+86,388,14)
+   buttons.push([x,107,173,'group'+j,292])
+  })
+  if(hot<0&&focus===4)box(397,448,166,41,'#906929','#ffdd86')
+  btn('Back',400,451,160,'home')
+ }else if(page==='album'){
+  label(groups[group]+'    ·    '+(album+1)+' / '+pages(),480,63,28)
+  const row=galleryCards().slice(album*4,album*4+4)
+  row.forEach((c,j)=>card(c,pos(row,j),94,173,302))
+  btn('‹   Previous',207,451,160,'prev');btn('Back',400,451,160,'gallery');btn('Next   ›',593,451,160,'next')
+ }else{
+  if(page==='home')label('✦   T H O R N V E I L   ✦',480,119,51)
+  label(page==='home'?'T H E   L A N T E R N   P A T H':'S E T T I N G S',480,158,16)
+  let opts=page==='home'?[...(started&&!g.end?[['Continue','resume']]:[]),['New game','reset'],['Card gallery','gallery'],['Settings','settings']]:[['Animations   ·   '+(motion?'On':'Off'),'motion'],['Display   ·   '+(small?'PSP':'Fit screen'),'p'],['Back','home']]
+  opts.forEach(([name,a],j)=>{
+   const y=220+j*56
+   if(hot<0&&j===focus)box(343,y-3,274,41,'#906929','#ffdd86')
+   btn(name,346,y,268,a)
+  })
+  label('↑ ↓   Navigate      ·      Enter   Select      ·      Esc   Menu',480,505,16)
+ }
+ p.restore()
+}
+let resultFocus=0,realm=0,travel=null
+function backdrop(){
+ if(page)return p.drawImage(lake,0,0,960,544)
+ const w=realms.naturalWidth/2,h=realms.naturalHeight/2
+ p.drawImage(realms,(realm%2)*w+2,Math.floor(realm/2)*h+2,w-4,h-4,0,0,960,544)
+}
+
+function capture(){
+ const copy=document.createElement('canvas')
+ copy.width=v.width;copy.height=v.height
+ copy.getContext('2d').drawImage(v,0,0)
+ return copy
+}
+function slide(action){
+ const before=capture(),start=performance.now()
+ const dir=action==='prev'||action==='home'||action==='play'||(page==='album'&&action==='gallery')?-1:1
+ const flip=action==='next'||action==='prev'
+ travel=true
+ if(action==='result')draw()
+ else perform(action)
+ const after=capture()
+ function frame(){
+  const t=smooth((performance.now()-start)/(flip?300:350))
+  if(t>=1){travel=null;draw();return}
+  p.save()
+  p.fillStyle='#031421';p.fillRect(0,0,960,544)
+  if(flip){
+   p.drawImage(after,0,0,960,544)
+   p.beginPath();p.rect(0,82,960,338);p.clip()
+   backdrop();p.fillStyle='#00112077';p.fillRect(0,0,960,544)
+   p.drawImage(before,-dir*960*t,0,960,544)
+   p.drawImage(after,dir*960*(1-t),0,960,544)
+  }else{
+   p.drawImage(before,0,-dir*22*t,960,544)
+   p.globalAlpha=t
+   p.drawImage(after,0,dir*34*(1-t),960,544)
+  }
+  p.restore();requestAnimationFrame(frame)
+ }
+ requestAnimationFrame(frame)
+}
+function cross(action){
+ const snapshot=document.createElement('canvas')
+ snapshot.width=v.width;snapshot.height=v.height
+ snapshot.getContext('2d').drawImage(v,0,0)
+ const entering=action!=='home',startTime=performance.now()
+ travel=true
+ perform(action)
+ function frame(){
+  const t=Math.min(1,(performance.now()-startTime)/680)
+  if(t>=1){
+   travel=null
+   if(fx)fx.t0=performance.now()
+   draw();return
+  }
+  const u=smooth(t),dir=entering?1:-1
+  p.save()
+  p.fillStyle='#021525';p.fillRect(0,0,960,544)
+  const z=1+(entering?0.22:0.42)*(1-u)
+  p.translate(480,272+dir*42*(1-u));p.scale(z,z);p.translate(-480,-272)
+  backdrop()
+  if(!fx)draw()
+  p.restore()
+  p.save()
+  p.globalAlpha=1-smooth((u-.08)/.75)
+  const scale=1+dir*.36*u
+  p.translate(480,272-dir*79*u);p.scale(scale,scale)
+  p.drawImage(snapshot,-480,-272,960,544)
+  p.restore()
+  p.save()
+  p.globalAlpha=Math.sin(Math.PI*t)*.36
+  p.fillStyle='#60ccdc';p.fillRect(0,0,960,544)
+  p.strokeStyle='#cffeff';p.lineWidth=2
+  for(let k=0;k<3;k++){
+   p.beginPath();p.ellipse(480,272,50+790*(entering?u:1-u)+k*30,24+370*(entering?u:1-u)+k*14,0,0,Math.PI*2);p.stroke()
+  }
+  p.restore();requestAnimationFrame(frame)
+ }
+ requestAnimationFrame(frame)
+}
 function draw(){
- if(!art.naturalWidth||!forest.naturalWidth||!lake.naturalWidth)return
+ if(sheets.some(a=>!a.naturalWidth)||!forest.naturalWidth||!realms.naturalWidth||!lake.naturalWidth)return
  buttons=[]
 
- p.drawImage(lake,0,0,960,544)
+ if(!motion)fx=null;backdrop();if(page)return menu()
  p.save()
  p.shadowColor='#000';p.shadowBlur=9
- p.drawImage(forest,535,0,584,95,312,0,336,55)
+
  box(19,15,237,34,'#03101eee','#ebc06c',17)
  label('♥',39,45,39,'#ff354d');label(g.hp+'/20',95,41,24)
  box(143,25,103,14,'#200d1a','#ffc466',7)
@@ -44,7 +198,7 @@ function draw(){
  label(g.deck.length,918,41,24)
  p.drawImage(forest,1464,7,92,100,841,4,53,58)
  p.restore()
- btn('?',739,15,37,'help');btn('↻',785,15,37,'reset')
+ btn('?',739,15,37,'help');btn('☰',785,15,37,'home')
  drawRow()
  let equipment=fx||g
  if(equipment.w)card(equipment.w,25,420,81,108)
@@ -56,13 +210,29 @@ function draw(){
  if(c.s>1)btn('B · Unarmed',805,487,135,'bare')
  if(!g.fled&&!g.room.includes(null)&&g.deck.length)btn('F · Flee',548,487,102,'flee')
  if(g.light&&g.last)btn('L · Lantern',410,487,126,'light')
- if(fx){effect();return} if(choice){combatMenu();return}
+ if(fx){if(!travel)effect();return} if(choice){combatMenu();return}
+ if(g.end&&!g.hp){
+  buttons=[]
+  p.save()
+  p.fillStyle='#02121d70';p.fillRect(0,0,960,544)
+  p.shadowColor='#000b';p.shadowBlur=28
+  box(259,175,442,194,'#061a21fa','#f4d291',21)
+  p.shadowBlur=0
+  box(265,181,430,182,'#0000','#907444',16)
+  label('✦   End of a Run   ✦',480,232,29,'#ffe0a0')
+  label('Where one journey ends, another begins.',480,269,18)
+  if(hot<0)box(311+resultFocus*178,298,160,41,'#986a28','#ffdc88')
+  btn('New Game',314,301,154,'reset')
+  btn('Main Menu',492,301,154,'home')
+  p.restore()
+  return
+ }
  if(help||g.end){
  buttons=[];box(102,74,756,396,'#04151afc')
  label(g.end||'The lantern path',480,132,34)
  if(!g.end)['Survive all 44 cards. Choose three per room. One carries over.',
- '♦ Equip a sword.   ♥ Heal once per room. Extra potions are discarded.',
- '♣ ♠ Lose the monster’s strength minus your sword’s power.',
+ 'Equip a sword. Heal once per room. Extra potions are discarded.',
+ 'Lose the monster’s strength minus your sword’s power.',
  'Your sword can only strike up to its last victim’s value.',
  'B fights barehanded. L clears the sword limit once per run.',
  'F skips an untouched room. You can’t skip twice in a row.',
@@ -92,7 +262,7 @@ function hover(j){
  if(j===hovered)return
  hovered=j
  if(j>=0){i=j;msg=''}
- if(!hoverFrame)animateHover()
+ if(!motion){lifts.fill(0);if(j>=0)lifts[j]=1;draw();return} if(!hoverFrame)animateHover()
 }
 function cardAt(x,y){
  return g.room.findIndex((c,k)=>{
@@ -102,14 +272,21 @@ function cardAt(x,y){
  })
 }
 v.onpointermove=e=>{
- if(e.pointerType!=='mouse'||fx||choice||help||g.end)return
- const r=v.getBoundingClientRect()
- hover(cardAt((e.clientX-r.left)*960/r.width,(e.clientY-r.top)*544/r.height))
+ if(travel||fx||e.pointerType!=='mouse')return
+ const r=v.getBoundingClientRect(),x=(e.clientX-r.left)*960/r.width,y=(e.clientY-r.top)*544/r.height
+ const next=choice?choice.targets.findIndex(b=>!b.locked&&x>=b.x&&x<b.x+157&&y>=b.y&&y<b.y+62):
+ buttons.findIndex(([u,t,w,a,h=35])=>x>=u&&x<u+w&&y>=t&&y<t+h)
+ if(next!==hot){hot=next;draw()}
+ if(!page&&!choice&&!help&&!g.end)hover(cardAt(x,y))
 }
-v.onpointerleave=()=>{if(!fx&&!choice)hover(-1)}
+v.onpointerleave=()=>{
+ if(travel||fx)return
+ if(hot!==-1){hot=-1;draw()}
+ if(!page&&!choice&&!help&&!g.end)hover(-1)
+}
 function combatMenu(){
  const x=pos(g.room,i),c=g.room[i]
- const fade=Math.min(1,(performance.now()-choice.time)/140)
+ const fade=motion?Math.min(1,(performance.now()-choice.time)/140):1
  p.save()
  p.globalAlpha=fade
  box(x,85,173,302,'#02101a99','#ffdc84',15)
@@ -117,7 +294,7 @@ function combatMenu(){
  for(const [j,a] of ['select','bare'].entries()){
   const locked=!j&&g.last&&c.n>g.last.n
   const damage=j?c.n:Math.max(0,c.n-g.w.n)
-  const y=237+j*70
+  const y=237+j*70; if(!locked&&hot===j)gold(x+8,y,157,62)
   box(x+8,y,157,62,'#06151af7',locked?'#778186':'#f8cd76')
   label(j?'Unarmed':'Sword',x+86,y+25,21,locked?'#89949a':'#ffeac0')
   label(locked?'Locked':damage?'−'+damage+' HP':'0 HP',x+86,y+49,19,locked?'#89949a':damage?'#ff9494':'#89efb3')
@@ -245,13 +422,29 @@ function effect(){
   const left=fx.room.filter(Boolean)
   if(!g.end&&left.length===1&&g.room.length>1)deal(left[0])
   else fx=null
+  if(g.end&&motion&&document.createElement)return slide('result')
  }
  requestAnimationFrame(draw)
 }
-function act(a){ clearHover();choice=null;
+function act(a){ hot=-1;
+ if(travel||fx)return
+ if(a==='reset'&&page==='home'&&started&&!g.end)a='confirm'
+ if(!page&&(help||g.end)&&a==='select')a=g.end?'reset':'play'
+ if(motion&&document.createElement){
+  if((!page&&a==='home')||a==='resume'||a==='reset')return cross(a)
+  if(['confirm','gallery','settings','home','next','prev','play','help'].includes(a)||String(a).startsWith('group'))return slide(a)
+ }
+ perform(a)
+}
+function perform(a){ clearHover();choice=null;
  if(fx)return
  msg=''
- if(a==='reset'){g=start();i=0;help=false;deal()}
+ if(String(a).startsWith('group')){group=Number(a.slice(5));album=0;page='album';draw();return}
+ if(['confirm','home','gallery','settings'].includes(a)){focus=page==='album'?group:0;page=a;help=false;draw();return}
+ if(a==='resume'){page='';draw();return}
+ if(a==='motion'){motion=!motion;draw();return}
+ if(a==='next'||a==='prev'){album=(album+(a==='next'?1:pages()-1))%pages();draw();return}
+ if(a==='reset'){resultFocus=0;realm=Math.floor(Math.random()*4);page='';started=true;g=start();i=0;help=false;deal()}
  else if(a==='help'||a==='play')help=!help
  else if(a==='p'){small=!small;v.style.width=small?'min(480px,100vw)':''}
  else if(help||g.end){if(a==='select')act(g.end?'reset':'play')}
@@ -267,19 +460,44 @@ function act(a){ clearHover();choice=null;
  if(!g.room[i])i=Math.max(0,g.room.findIndex(Boolean))}
  draw()
 }
-onkeydown=e=>{if(choice&&e.key==="Escape"){choice=null;draw();return}let a={arrowleft:-1,arrowright:1,enter:'select',b:'bare',f:'flee',l:'light',p:'p','?':'help'}[e.key.toLowerCase()];if(a&&!e.repeat)act(a)}
-v.onpointerdown=e=>{ if(fx)return
+onkeydown=e=>{if(travel)return; if(hot!==-1&&!fx){hot=-1;draw()}
+ if(!page&&!fx&&g.end&&!g.hp){
+  if(e.key==='Escape')return act('home')
+  if(e.key==='Enter'&&!e.repeat)return act(resultFocus?'home':'reset')
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){resultFocus=1-resultFocus;draw()}
+  return
+ }
+ if(page){
+  if(page==='album'&&e.key==='Escape')return act('gallery')
+  if(e.key==='Escape')return act(page==='home'&&started&&!g.end?'resume':'home')
+  if(page==='album'){if(e.key==='ArrowLeft')act('prev');if(e.key==='ArrowRight')act('next');if(e.key==='Enter')act('gallery');return}
+  if(e.key==='Enter'&&!e.repeat&&buttons[focus])return act(buttons[focus][3])
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)&&buttons.length){focus=(focus+(['ArrowUp','ArrowLeft'].includes(e.key)?-1:1)+buttons.length)%buttons.length;draw()}
+  return
+ }
+ if(e.key==='Escape'&&!choice)return act(help?'play':'home')
+if(choice&&e.key==="Escape"){choice=null;draw();return}let a={arrowleft:-1,arrowright:1,enter:'select',b:'bare',f:'flee',l:'light',p:'p','?':'help'}[e.key.toLowerCase()];if(a&&!e.repeat)act(a)}
+v.onpointerdown=e=>{ if(travel||fx)return;hot=-1
  let r=v.getBoundingClientRect(),x=(e.clientX-r.left)*960/r.width,y=(e.clientY-r.top)*544/r.height
  if(choice){
   const hit=choice.targets.find(b=>x>=b.x&&x<=b.x+157&&y>=b.y&&y<=b.y+62)
   if(hit){if(!hit.locked)act(hit.a);return}
   choice=null;draw();return
  }
- for(let [u,t,w,a] of buttons)if(x>=u&&x<u+w&&y>=t&&y<t+35)return act(a)
- if(!help&&!g.end){let j=cardAt(x,y);if(j>=0){clearHover();i=j;msg='';if(g.w&&g.room[i].s>1){choice={time:performance.now()};draw()}else act('select')}}
+ for(let [u,t,w,a,h=35] of buttons)if(x>=u&&x<u+w&&y>=t&&y<t+h)return act(a)
+ if(!page&&!help&&!g.end){let j=cardAt(x,y);if(j>=0){clearHover();i=j;msg='';if(g.w&&g.room[i].s>1){choice={time:performance.now()};draw()}else act('select')}}
 }
-art.onload=forest.onload=lake.onload=draw;lake.src="lake.png";art.src='cards.png';forest.src='forest.png'
+realms.onload=forest.onload=lake.onload=draw;realms.src="realms.png";lake.src="lake.png";["swords.png","potions.png","grove.png","night.png"].forEach((file,j)=>{sheets[j].onload=draw;sheets[j].src=file});forest.src='forest.png'
 </script>
+
+
+
+
+
+
+
+
+
 
 
 

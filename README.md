@@ -8,4 +8,5 @@ Open **Thornveil.html** alongside its PNG files and game.js. Use the mouse or to
 
 Run `node test.js` to check game rules and simulated interactions. Run `node build.js` to generate the standalone offline file **Play Thornveil.html**. No npm packages are required.
 
-The prototype reuses four illustrations. Native PSP and PS Vita builds are planned.
+The gallery includes all 44 illustrated cards. Press Escape to return to the menu. Continue works within the current session. Native PSP and PS Vita builds are planned.
+
