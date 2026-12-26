@@ -57,6 +57,18 @@ function mouse(x,y){v.onpointermove({pointerType:'mouse',clientX:x,clientY:y})}
 mouse(470,400);assert.equal(hot,3);assert.equal(focus,0)
 v.onpointerleave();assert.equal(hot,-1)
 act('resume');mouse(750,30);assert.equal(hot,0)
+motion=true;g.hp=4
+const stateBeforeWeather=JSON.stringify(g)
+for(realm=0;realm<4;realm++){ambient(1.5);idleFrame(100+realm*100)}
+assert.equal(JSON.stringify(g),stateBeforeWeather)
+realm=2
+for(let n=2;n<=10;n++){
+ for(let k=0;k<12;k++)bladeGlow(n,k/3,173,302)
+ g=start();i=0;g.room[0]={s:2,n:2};g.w={s:0,n}
+ act('select');assert(fx.armed&&!fx.damage);finish()
+}
+for(const c of collection.filter(c=>c.s>1))creature(c,0,0,173,302);g.hp=4;assert.equal(musicMode(),1);g.hp=5;assert.equal(musicMode(),0);act('music');assert.equal(musicMode(),-1);act('music')
+assert.equal(cue({drink:true}),0);assert.equal(cue({c:{s:1}}),-1);assert.equal(cue({c:{s:2},damage:2}),1);assert.equal(cue({c:{s:3},damage:0}),2);act('sounds');assert(!sounds);act('sounds')
 document.createElement=()=>v
 let clock=0,callback
 performance.now=()=>clock
@@ -96,6 +108,10 @@ assert.equal(seen.size,44)
 transition('home');transition('resume')
 `,ctx)
 console.log('passed')
+
+
+
+
 
 
 
