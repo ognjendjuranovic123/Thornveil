@@ -12,3 +12,6 @@ Main menu, settings, 44 distinct illustrations, four gallery categories, random 
 ## v0.9.0
 
 Animated scenery and cards, adaptive music, healing and combat sounds.
+## v0.10.0
+
+Automatic local saves after each turn and a compact victory screen.

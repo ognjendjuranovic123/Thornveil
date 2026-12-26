@@ -106,8 +106,22 @@ for(let n=0;n<4;n++){
 }
 assert.equal(seen.size,44)
 transition('home');transition('resume')
+motion=false
+let slot=null
+globalThis.localStorage={getItem:()=>slot,setItem:(k,v)=>slot=v,removeItem:()=>slot=null}
+act('reset');assert(slot)
+act('flee');const savedRun=JSON.stringify(g),bg=realm
+g=start();started=false;assert(restoreRun());assert.equal(JSON.stringify(g),savedRun);assert.equal(bg,realm)
+g.room=[{s:0,n:7},{s:3,n:9},{s:2,n:2},{s:1,n:3}];g.deck=[];i=0
+act('select');act('select');let savedFight=JSON.stringify(g);g=start()
+assert(restoreRun());assert.equal(JSON.stringify(g),savedFight)
+act('select');act('select');assert(g.end&&g.hp);assert.equal(slot,null);assert.equal(buttons.length,2)
+onkeydown({key:'ArrowRight'});onkeydown({key:'Enter'});assert.equal(page,'home')
+act('reset');g.hp=1;g.room[0]={s:2,n:2};act('bare');assert.equal(slot,null)
+slot='invalid';assert(!restoreRun());assert(saveError)
 `,ctx)
 console.log('passed')
+
 
 
 

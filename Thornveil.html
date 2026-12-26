@@ -103,6 +103,33 @@ function menu(){
  p.restore()
 }
 let resultFocus=0,realm=0,travel=null
+const saveKey='thornveil.run.v1'
+let saveError=false
+function saveRun(){
+ try{
+  if(g.end)localStorage.removeItem(saveKey)
+  else localStorage.setItem(saveKey,JSON.stringify({g,realm,i}))
+  saveError=false
+ }catch{saveError=true}
+}
+function restoreRun(){
+ try{
+  const raw=localStorage.getItem(saveKey)
+  if(!raw)return false
+  const {g:r,realm:bg,i:index}=JSON.parse(raw)
+  const valid=c=>c&&collection.some(k=>k.s===c.s&&k.n===c.n)
+  if(!r||r.end!==''||!Number.isInteger(r.hp)||r.hp<1||r.hp>20||
+    ![0,1,2,3].includes(bg)||!Array.isArray(r.room)||r.room.length!==4||
+    !r.room.some(Boolean)||!r.room.every(c=>c===null||valid(c))||
+    !Array.isArray(r.deck)||r.deck.length>40||!r.deck.every(valid)||
+    ![0,1].includes(r.light)||typeof r.fled!=='boolean'||typeof r.used!=='boolean'||
+    (r.w!==null&&(!valid(r.w)||r.w.s!==0))||
+    (r.last!==null&&(!r.w||!valid(r.last)||r.last.s<2)))throw Error()
+  g=r;realm=bg;i=Number.isInteger(index)&&r.room[index]?index:r.room.findIndex(Boolean)
+  started=true;saveError=false;return true
+ }catch{saveError=true;return false}
+}
+restoreRun()
 function backdrop(){
  if(page)return p.drawImage(lake,0,0,960,544)
  const w=realms.naturalWidth/2,h=realms.naturalHeight/2
@@ -378,7 +405,7 @@ function draw(){
  if(sheets.some(a=>!a.naturalWidth)||!forest.naturalWidth||!realms.naturalWidth||!lake.naturalWidth)return
  buttons=[]
 
- if(!motion)fx=null;backdrop();if(motion)ambient(performance.now()/1000);if(page)return menu()
+ if(!motion)fx=null;backdrop();if(motion)ambient(performance.now()/1000);if(page){menu();if(saveError)label('Local save unavailable',480,534,16,'#ffc198');return}
  p.save()
  p.shadowColor='#000';p.shadowBlur=9
 
@@ -390,7 +417,7 @@ function draw(){
  label(g.deck.length,918,41,24)
  p.drawImage(forest,1464,7,92,100,841,4,53,58)
  p.restore()
- btn('?',739,15,37,'help');btn('☰',785,15,37,'home')
+ if(saveError){box(350,16,260,32);label('Local save unavailable',480,38,17,'#ffc198')} btn('?',739,15,37,'help');btn('☰',785,15,37,'home')
  drawRow()
  let equipment=fx||g
  if(equipment.w)card(equipment.w,25,420,81,108)
@@ -403,7 +430,7 @@ function draw(){
  if(!g.fled&&!g.room.includes(null)&&g.deck.length)btn('F · Flee',548,487,102,'flee')
  if(g.light&&g.last)btn('L · Lantern',410,487,126,'light')
  if(fx){if(!travel)effect();return} if(choice){combatMenu();return}
- if(g.end&&!g.hp){
+ if(g.end){
   buttons=[]
   p.save()
   p.fillStyle='#02121d70';p.fillRect(0,0,960,544)
@@ -411,8 +438,9 @@ function draw(){
   box(259,175,442,194,'#061a21fa','#f4d291',21)
   p.shadowBlur=0
   box(265,181,430,182,'#0000','#907444',16)
+  if(g.hp){p.save();p.shadowColor='#f6c151';p.shadowBlur=18;label('✧   Victory   ✧',480,230,34,'#ffe4a0');p.restore();label('Beyond the thorns, the dawn is yours.',480,267,19,'#fff1cf')}else{
   label('✦   End of a Run   ✦',480,232,29,'#ffe0a0')
-  label('Where one journey ends, another begins.',480,269,18)
+  label('Where one journey ends, another begins.',480,269,18)}
   if(hot<0)box(311+resultFocus*178,298,160,41,'#986a28','#ffdc88')
   btn('New Game',314,301,154,'reset')
   btn('Main Menu',492,301,154,'home')
@@ -641,7 +669,7 @@ function perform(a){ clearHover();choice=null;
  if(a==='resume'){page='';draw();return}
  if(a==='sounds'){sounds=!sounds;if(!sounds)clips.forEach(c=>c.pause());draw();return} if(a==='music'){music=!music;draw();return} if(a==='motion'){motion=!motion;draw();return}
  if(a==='next'||a==='prev'){album=(album+(a==='next'?1:pages()-1))%pages();draw();return}
- if(a==='reset'){resultFocus=0;realm=Math.floor(Math.random()*4);page='';started=true;g=start();i=0;help=false;deal()}
+ if(a==='reset'){resultFocus=0;realm=Math.floor(Math.random()*4);page='';started=true;g=start();i=0;help=false;saveRun();deal()}
  else if(a==='help'||a==='play')help=!help
  else if(a==='p'){small=!small;v.style.width=small?'min(480px,100vw)':''}
  else if(help||g.end){if(a==='select')act(g.end?'reset':'play')}
@@ -654,11 +682,11 @@ function perform(a){ clearHover();choice=null;
  prev.room[i]=null
  fx={...prev,damage:Math.max(0,prev.hp-g.hp),armed:prev.w&&a!=='bare',fly:g.hp>0&&(c===g.w||c===g.last),t0:performance.now()};sound(fx)
  }
- if(!g.room[i])i=Math.max(0,g.room.findIndex(Boolean))}
+ if(!g.room[i])i=Math.max(0,g.room.findIndex(Boolean));if(!msg)saveRun()}
  draw()
 }
 onkeydown=e=>{if(travel)return; if(hot!==-1&&!fx){hot=-1;draw()}
- if(!page&&!fx&&g.end&&!g.hp){
+ if(!page&&!fx&&g.end){
   if(e.key==='Escape')return act('home')
   if(e.key==='Enter'&&!e.repeat)return act(resultFocus?'home':'reset')
   if(['ArrowLeft','ArrowRight'].includes(e.key)){resultFocus=1-resultFocus;draw()}
@@ -686,6 +714,7 @@ v.onpointerdown=e=>{ if(travel||fx)return;hot=-1
 }
 realms.onload=forest.onload=lake.onload=draw;realms.src="realms.png";lake.src="lake.png";["swords.png","potions.png","grove.png","night.png"].forEach((file,j)=>{sheets[j].onload=draw;sheets[j].src=file});forest.src='forest.png';requestAnimationFrame(idleFrame)
 </script>
+
 
 
 
